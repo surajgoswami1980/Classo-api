@@ -53,6 +53,14 @@ export class PermissionsGuard implements CanActivate {
       if (hasTeacherPermission) return true;
     }
 
+    // Students and parents may only list exams. Which exams they get (published only) and
+    // whose report card they may open is enforced inside the exam service.
+    if (user.role === UserRole.STUDENT || user.role === UserRole.PARENT) {
+      if (requiredPermissions.every((perm) => perm === 'exam.view')) {
+        return true;
+      }
+    }
+
     // Office staff (non-teaching) get a narrow read-only set matching the
     // staff dashboard: their own attendance/check-in, library, transport,
     // and viewing school events. They do NOT get teaching permissions.

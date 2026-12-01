@@ -31,14 +31,15 @@ export class ExamController {
   }
 
   @Get('list')
-  @Roles(UserRole.SCHOOL_ADMIN, UserRole.SUB_ADMIN, UserRole.TEACHER, UserRole.INCHARGE)
+  @Roles(UserRole.SCHOOL_ADMIN, UserRole.SUB_ADMIN, UserRole.TEACHER, UserRole.INCHARGE, UserRole.STUDENT, UserRole.PARENT)
   @RequirePermissions(Permission.EXAM_VIEW)
-  @ApiOperation({ summary: 'List all exams' })
+  @ApiOperation({ summary: 'List exams (students and parents only see published ones)' })
   async listExams(
     @SchoolId() schoolId: number,
+    @CurrentUser('role') role: string,
     @Query('session_id') sessionId?: number,
   ) {
-    const result = await this.examService.listExams(schoolId, sessionId);
+    const result = await this.examService.listExams(schoolId, sessionId, role === 'student' || role === 'parent');
     return { success: true, data: result };
   }
 
@@ -102,8 +103,9 @@ export class ExamController {
     @SchoolId() schoolId: number,
     @Param('studentId') studentId: number,
     @Query('exam_id') examId: number,
+    @CurrentUser() viewer: { user_id: number; role: string },
   ) {
-    const result = await this.examService.getReportCard(schoolId, studentId, examId);
+    const result = await this.examService.getReportCard(schoolId, Number(studentId), Number(examId), viewer);
     return { success: true, data: result };
   }
 
@@ -114,9 +116,10 @@ export class ExamController {
     @SchoolId() schoolId: number,
     @Param('studentId') studentId: number,
     @Query('exam_id') examId: number,
+    @CurrentUser() viewer: { user_id: number; role: string },
     @Res() res: Response,
   ) {
-    const reportCard: any = await this.examService.getReportCard(schoolId, studentId, examId);
+    const reportCard: any = await this.examService.getReportCard(schoolId, Number(studentId), Number(examId), viewer);
 
     // Get school info for branding (resolved from the school entity)
     const schoolInfo = await this.examService.getSchoolBranding(schoolId);

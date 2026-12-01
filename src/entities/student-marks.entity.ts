@@ -19,8 +19,12 @@ export class StudentMarksEntity {
   @Column()
   student_id: number;
 
-  @Column({ type: 'decimal', precision: 5, scale: 2 })
-  marks_obtained: number;
+  /** NULL when the student was absent (see is_absent). */
+  @Column({ type: 'decimal', precision: 5, scale: 2, nullable: true })
+  marks_obtained: number | null;
+
+  @Column({ type: 'tinyint', default: 0 })
+  is_absent: number;
 
   @Column({ length: 5, nullable: true })
   grade: string;

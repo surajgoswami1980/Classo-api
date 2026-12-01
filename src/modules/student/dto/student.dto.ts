@@ -21,6 +21,8 @@ export class CreateStudentDto {
   mother_phone?: string;
   guardian_name?: string;
   guardian_phone?: string;
+  /** Subjects the student studies. Omit to enrol in every subject of the class. */
+  subject_ids?: number[];
 }
 
 export class UpdateStudentDto {
@@ -43,6 +45,8 @@ export class UpdateStudentDto {
   mother_name?: string;
   mother_phone?: string;
   status?: 'active' | 'inactive' | 'transferred' | 'graduated';
+  /** Replace the student's subjects (only subjects of their class are kept). */
+  subject_ids?: number[];
 }
 
 export class ListStudentsQueryDto {

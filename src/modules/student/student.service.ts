@@ -118,6 +118,7 @@ export class StudentService {
     );
 
     await this.spatieRole.assignRole(user.id, 'student');
+    await this.syncSubjects(schoolId, student.id, dto.class_id, dto.subject_ids);
 
     return { ...student, name: user.name, email: user.email, phone: user.phone, temp_password: dto.password ? undefined : plainPassword };
   }
@@ -183,9 +184,25 @@ export class StudentService {
     return row;
   }
 
+  /**
+   * Set a student's subjects. Only subjects that belong to the given class (and school) are kept.
+   * ids undefined = every subject of the class. Replaces the previous enrolment.
+   */
+  private async syncSubjects(schoolId: number, studentId: number, classId: number, ids?: number[]) {
+    const classSubjects: { id: number }[] = await this.studentRepo.query(`SELECT id FROM subjects WHERE school_id = ? AND class_id = ?`, [schoolId, classId]);
+    const allowed = new Set(classSubjects.map((r) => Number(r.id)));
+    const chosen = ids === undefined ? [...allowed] : [...new Set(ids.map(Number))].filter((i) => allowed.has(i));
+
+    await this.studentRepo.query('DELETE FROM student_subjects WHERE student_id = ?', [studentId]);
+    for (const subjectId of chosen) {
+      await this.studentRepo.query('INSERT INTO student_subjects (school_id, student_id, subject_id) VALUES (?, ?, ?)', [schoolId, studentId, subjectId]);
+    }
+  }
+
   async updateStudent(schoolId: number, id: number, dto: UpdateStudentDto) {
     const student = await this.studentRepo.findOne({ where: { id, school_id: schoolId } });
     if (!student) throw new NotFoundException('Student not found');
+    const previousClassId = student.class_id;
 
     if (dto.class_id || dto.section_id) {
       await this.assertClassAndSection(schoolId, dto.class_id ?? student.class_id, dto.section_id ?? student.section_id);
@@ -221,7 +238,11 @@ export class StudentService {
       ...(dto.status !== undefined && { status: dto.status }),
     });
 
+    const classChanged = dto.class_id !== undefined && Number(dto.class_id) !== Number(previousClassId);
     await this.studentRepo.save(student);
+    if (dto.subject_ids !== undefined || classChanged) {
+      await this.syncSubjects(schoolId, id, student.class_id, dto.subject_ids);
+    }
     return this.getStudentDetail(schoolId, id);
   }
 
@@ -245,6 +266,11 @@ export class StudentService {
         .set({ class_id: dto.to_class_id, section_id: dto.to_section_id })
         .where('id IN (:...ids) AND school_id = :schoolId', { ids: students.map((s) => s.id), schoolId })
         .execute();
+
+      // Promoted students take the subjects of their new class.
+      for (const s of students) {
+        await this.syncSubjects(schoolId, s.id, dto.to_class_id);
+      }
     }
 
     return {

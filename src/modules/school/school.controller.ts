@@ -26,4 +26,14 @@ export class SchoolController {
     const result = await this.schoolService.getSections(schoolId, classId);
     return { success: true, data: result };
   }
+
+  @Get('subjects')
+  async getSubjects(
+    @SchoolId() schoolId: number,
+    @Query('class_id') classId?: number,
+    @Query('student_id') studentId?: number,
+  ) {
+    const result = await this.schoolService.getSubjects(schoolId, classId ? Number(classId) : undefined, studentId ? Number(studentId) : undefined);
+    return { success: true, data: result };
+  }
 }
